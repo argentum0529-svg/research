@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -11,6 +11,7 @@ from core.agents import AgentsError, chat_prompt, run_chat
 from core.db import (
     DEFAULT_KIND,
     DEFAULT_TITLE,
+    ChatKind,
     add_message,
     add_user_message,
     create_task,
@@ -22,8 +23,6 @@ from core.db import (
 from core.logging import get_logger
 
 router = APIRouter()
-
-ChatKind = Literal["experiment", "general"]
 
 
 class CreateTaskRequest(BaseModel):

@@ -33,7 +33,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         get_logger().info("research db closed")
 
 
-app = FastAPI(title="Argentum Research", version="1.0.1", lifespan=lifespan)
+app = FastAPI(title="Argentum Research", version="1.0.2", lifespan=lifespan)
 
 
 @app.middleware("http")

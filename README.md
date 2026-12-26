@@ -93,7 +93,7 @@ The install lands at `<basepath>/research/`. On `mac`, systemd is skipped. After
 
 ```bash
 .venv/bin/pytest
-python releases/v1.0.1/tests/start_test.py
+python releases/v1.0.2/tests/start_test.py
 ```
 
 ## Environment

@@ -6,10 +6,11 @@ import sqlite3
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 DEFAULT_TITLE = "New chat"
-DEFAULT_KIND = "experiment"
+ChatKind = Literal["experiment", "general"]
+DEFAULT_KIND: ChatKind = "experiment"
 CHAT_KINDS = {"experiment", "general"}
 TITLE_CHARS = 60
 
