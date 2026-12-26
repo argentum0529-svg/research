@@ -38,6 +38,9 @@ CREATE TABLE IF NOT EXISTS experiments (
   folder TEXT NOT NULL,
   understanding TEXT NOT NULL DEFAULT '',
   error TEXT,
+  executor_build_id TEXT,
+  executor_job_id TEXT,
+  executor_state TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -62,6 +65,12 @@ def init_schema(conn: sqlite3.Connection) -> None:
     columns = {row[1] for row in conn.execute("PRAGMA table_info(tasks)").fetchall()}
     if "kind" not in columns:
         conn.execute("ALTER TABLE tasks ADD COLUMN kind TEXT NOT NULL DEFAULT 'experiment'")
+    experiment_columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(experiments)").fetchall()
+    }
+    for name in ("executor_build_id", "executor_job_id", "executor_state"):
+        if name not in experiment_columns:
+            conn.execute(f"ALTER TABLE experiments ADD COLUMN {name} TEXT")
     conn.commit()
 
 
@@ -190,7 +199,8 @@ def list_experiments(conn: sqlite3.Connection, task_id: str | None = None) -> li
     if task_id:
         rows = conn.execute(
             """
-            SELECT id, task_id, status, run_id, folder, understanding, error, created_at, updated_at
+            SELECT id, task_id, status, run_id, folder, understanding, error,
+                   executor_build_id, executor_job_id, executor_state, created_at, updated_at
             FROM experiments WHERE task_id = ?
             ORDER BY updated_at DESC, created_at DESC
             """,
@@ -199,7 +209,8 @@ def list_experiments(conn: sqlite3.Connection, task_id: str | None = None) -> li
     else:
         rows = conn.execute(
             """
-            SELECT id, task_id, status, run_id, folder, understanding, error, created_at, updated_at
+            SELECT id, task_id, status, run_id, folder, understanding, error,
+                   executor_build_id, executor_job_id, executor_state, created_at, updated_at
             FROM experiments
             ORDER BY updated_at DESC, created_at DESC
             """
@@ -210,7 +221,8 @@ def list_experiments(conn: sqlite3.Connection, task_id: str | None = None) -> li
 def get_experiment(conn: sqlite3.Connection, experiment_id: str) -> dict[str, Any] | None:
     row = conn.execute(
         """
-        SELECT id, task_id, status, run_id, folder, understanding, error, created_at, updated_at
+        SELECT id, task_id, status, run_id, folder, understanding, error,
+               executor_build_id, executor_job_id, executor_state, created_at, updated_at
         FROM experiments WHERE id = ?
         """,
         (experiment_id,),
@@ -221,7 +233,8 @@ def get_experiment(conn: sqlite3.Connection, experiment_id: str) -> dict[str, An
 def latest_experiment_for_task(conn: sqlite3.Connection, task_id: str) -> dict[str, Any] | None:
     row = conn.execute(
         """
-        SELECT id, task_id, status, run_id, folder, understanding, error, created_at, updated_at
+        SELECT id, task_id, status, run_id, folder, understanding, error,
+               executor_build_id, executor_job_id, executor_state, created_at, updated_at
         FROM experiments WHERE task_id = ?
         ORDER BY created_at DESC, id DESC
         LIMIT 1
@@ -240,6 +253,9 @@ def update_experiment(
     understanding: str | None = None,
     error: str | None = None,
     clear_error: bool = False,
+    executor_build_id: str | None = None,
+    executor_job_id: str | None = None,
+    executor_state: str | None = None,
 ) -> dict[str, Any] | None:
     current = get_experiment(conn, experiment_id)
     if current is None:
@@ -248,7 +264,8 @@ def update_experiment(
     conn.execute(
         """
         UPDATE experiments
-        SET status = ?, run_id = ?, understanding = ?, error = ?, updated_at = ?
+        SET status = ?, run_id = ?, understanding = ?, error = ?,
+            executor_build_id = ?, executor_job_id = ?, executor_state = ?, updated_at = ?
         WHERE id = ?
         """,
         (
@@ -256,6 +273,11 @@ def update_experiment(
             run_id if run_id is not None else current["run_id"],
             understanding if understanding is not None else current["understanding"],
             None if clear_error else (error if error is not None else current["error"]),
+            executor_build_id
+            if executor_build_id is not None
+            else current.get("executor_build_id"),
+            executor_job_id if executor_job_id is not None else current.get("executor_job_id"),
+            executor_state if executor_state is not None else current.get("executor_state"),
             now,
             experiment_id,
         ),

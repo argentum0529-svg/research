@@ -43,7 +43,7 @@ curl -s -X PATCH http://127.0.0.1:8791/tasks/<task_id> \
 
 ## Experiments
 
-`POST /experiments` packs one folder for that chat, clones each unique feed `git_url`, and starts the skill agent. The agent asks questions until it understands the experiment. Only then does it write scripts, `dag-config.yaml`, and `out/outputs/report.html`. This host does not run executor.
+`POST /experiments` packs one folder for that chat, clones each unique feed `git_url`, and starts the skill agent. The agent asks questions until it understands the experiment. Only then does it write scripts, `dag-config.yaml`, and `out/outputs/report.html`. When status becomes `ready`, research zips `out/` and POSTs it to executor `POST /builds` with callback URL `RESEARCH_CALLBACK_URL`. Execute still happens from the DAG tab. After the job finishes, executor POSTs `executor.callback/v1` to `POST /callbacks/executor`, and research unpacks the zip into that experiment `out/`.
 
 ```text
 runs/experiment-<taskid>/
@@ -94,6 +94,7 @@ The install lands at `<basepath>/research/`. On `mac`, systemd is skipped. After
 ```bash
 .venv/bin/pytest
 python releases/v1.0.2/tests/start_test.py
+python releases/v1.1.0/tests/start_test.py
 ```
 
 ## Environment
@@ -109,3 +110,5 @@ python releases/v1.0.2/tests/start_test.py
 | `CONSOLE_PASSWORD` | No | `public` |
 | `AGENTS_URL` | No | `http://127.0.0.1:8790` |
 | `EXECUTOR_SKILL_DIR` | No | `../executor/.cursor/skills/executor-builds` |
+| `EXECUTOR_URL` | No | `http://127.0.0.1:8796` |
+| `RESEARCH_CALLBACK_URL` | No | `http://127.0.0.1:8791/callbacks/executor` |

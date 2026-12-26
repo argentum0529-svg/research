@@ -8,6 +8,7 @@ from pathlib import Path
 from core.agents import AgentsError, skill_output, start_skill_run, wait_for_run
 from core.config import Settings
 from core.db import add_message, get_experiment, get_task, update_experiment
+from core.executor import ExecutorError, upload_ready_build
 from core.logging import get_logger
 from core.pack import write_chat_md
 
@@ -66,6 +67,18 @@ def run_skill_job(
             status="ready",
             understanding=understanding,
         )
+        try:
+            uploaded = upload_ready_build(settings, experiment_id, folder)
+            update_experiment(
+                conn,
+                experiment_id,
+                executor_build_id=str(uploaded["build_id"]),
+                executor_state="stored",
+                clear_error=True,
+            )
+        except ExecutorError as exc:
+            get_logger().error("experiment %s executor upload failed: %s", experiment_id, exc)
+            update_experiment(conn, experiment_id, status="ready", error=str(exc))
     except Exception as exc:
         get_logger().error("experiment %s failed: %s", experiment_id, exc)
         update_experiment(conn, experiment_id, status="failed", error=str(exc))

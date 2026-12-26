@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
 
+from apis.callbacks.router import router as callbacks_router
 from apis.experiments.router import router as experiments_router
 from apis.health.router import router as health_router
 from apis.tasks.router import router as tasks_router
@@ -33,7 +34,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         get_logger().info("research db closed")
 
 
-app = FastAPI(title="Argentum Research", version="1.0.2", lifespan=lifespan)
+app = FastAPI(title="Argentum Research", version="1.1.0", lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -61,6 +62,7 @@ async def log_request(
 app.include_router(health_router)
 app.include_router(tasks_router)
 app.include_router(experiments_router)
+app.include_router(callbacks_router)
 
 
 if __name__ == "__main__":

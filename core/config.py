@@ -30,6 +30,8 @@ class Settings:
     console_username: str
     console_password: str
     agents_url: str
+    executor_url: str
+    callback_url: str
     executor_skill_dir: Path
     skill_path: Path
 
@@ -50,6 +52,11 @@ def load_settings(root: Path = ROOT) -> Settings:
         console_username=os.environ.get("CONSOLE_USERNAME", "public") or "public",
         console_password=os.environ.get("CONSOLE_PASSWORD", "public") or "public",
         agents_url=os.environ.get("AGENTS_URL", "http://127.0.0.1:8790").rstrip("/"),
+        executor_url=os.environ.get("EXECUTOR_URL", "http://127.0.0.1:8796").rstrip("/"),
+        callback_url=os.environ.get(
+            "RESEARCH_CALLBACK_URL",
+            "http://127.0.0.1:8791/callbacks/executor",
+        ).rstrip("/"),
         executor_skill_dir=_resolve_path(
             root,
             skill_dir,

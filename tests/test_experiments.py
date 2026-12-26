@@ -194,7 +194,10 @@ def test_asking_stores_questions_and_answer_starts_second_run(tmp_path: Path) ->
 
     with patch("apis.experiments.router.fetch_catalog", return_value=catalog), patch(
         "core.experiment_job.start_skill_run", side_effect=_start
-    ), patch("core.experiment_job.wait_for_run", side_effect=_wait):
+    ), patch("core.experiment_job.wait_for_run", side_effect=_wait), patch(
+        "core.experiment_job.upload_ready_build",
+        return_value={"build_id": "build-ready"},
+    ):
         with TestClient(main.app) as client:
             task_id = client.post("/tasks", json={}).json()["id"]
             client.post(f"/tasks/{task_id}/messages", json={"content": "Study HAL after the open"})
@@ -216,6 +219,7 @@ def test_asking_stores_questions_and_answer_starts_second_run(tmp_path: Path) ->
             assert answered.status_code == 200
             ready = client.get(f"/experiments/{created['id']}").json()
             assert ready["status"] == "ready"
+            assert ready["executor_build_id"] == "build-ready"
             assert "HAL open momentum" in ready["understanding"]
             assert runs["n"] == 2
             chat = (folder / "chat.md").read_text(encoding="utf-8")
