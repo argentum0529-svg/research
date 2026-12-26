@@ -1,0 +1,22 @@
+[Unit]
+Description=Argentum research host (FastAPI, localhost only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+UMask=0027
+Type=simple
+WorkingDirectory=__PROJECT__
+Environment=RESEARCH_HOST=127.0.0.1
+Environment=RESEARCH_PORT=8791
+Environment=PYTHONPATH=__PROJECT__
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-__PROJECT__/.env
+ExecStart=__PROJECT__/.venv/bin/python main.py
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

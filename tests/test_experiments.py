@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -27,7 +28,7 @@ def _git_repo(path: Path) -> str:
     return str(path)
 
 
-def _catalog(git_url: str, extra_feed: dict | None = None) -> dict:
+def _catalog(git_url: str, extra_feed: dict[str, Any] | None = None) -> dict[str, Any]:
     feed = {
         "id": 1,
         "type": "feed",
@@ -45,7 +46,7 @@ def _catalog(git_url: str, extra_feed: dict | None = None) -> dict:
     }
 
 
-def _asking_snapshot() -> dict:
+def _asking_snapshot() -> dict[str, Any]:
     return {
         "status": "ok",
         "output": {
@@ -63,7 +64,7 @@ def _asking_snapshot() -> dict:
     }
 
 
-def _ready_snapshot() -> dict:
+def _ready_snapshot() -> dict[str, Any]:
     return {
         "status": "ok",
         "output": {
@@ -105,7 +106,8 @@ def test_pack_layout_clone_once_and_sealed_omitted(tmp_path: Path) -> None:
 
     def _clone(git_url: str, dest: Path) -> str:
         clones["n"] += 1
-        return real_clone(git_url, dest)
+        commit = real_clone(git_url, dest)
+        return str(commit)
 
     with patch("apis.experiments.router.fetch_catalog", return_value=catalog), patch(
         "core.experiment_job.start_skill_run", return_value="outer-1"
@@ -142,7 +144,7 @@ def test_failed_clone_does_not_start_agent(tmp_path: Path) -> None:
     catalog = _catalog(str(tmp_path / "missing-feed.git"))
     started = {"count": 0}
 
-    def _start(*_args, **_kwargs):
+    def _start(*_args: object, **_kwargs: object) -> str:
         started["count"] += 1
         return "outer-fail"
 
@@ -180,11 +182,11 @@ def test_asking_stores_questions_and_answer_starts_second_run(tmp_path: Path) ->
     catalog = _catalog(repo)
     runs = {"n": 0}
 
-    def _start(*_args, **_kwargs):
+    def _start(*_args: object, **_kwargs: object) -> str:
         runs["n"] += 1
         return f"outer-{runs['n']}"
 
-    def _wait(_settings, run_id: str):
+    def _wait(_settings: object, run_id: str) -> dict[str, Any]:
         if run_id == "outer-1":
             return _asking_snapshot()
         return _ready_snapshot()

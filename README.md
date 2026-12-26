@@ -75,10 +75,19 @@ Status moves `packing` → `running` → `asking` or `ready`, or `failed` if clo
 
 The simulator UI Research tab talks to this host. Set Research URL to `http://127.0.0.1:8791`.
 
+## Deploy
+
+```text
+d2d deploy service research <host> <user> <path> [basepath]
+```
+
+The install lands at `<basepath>/research/`. On `mac`, systemd is skipped. After the files land, run `start-argentum`.
+
 ## Tests
 
 ```bash
 .venv/bin/pytest
+python releases/v1.0.0/tests/start_test.py
 ```
 
 ## Environment

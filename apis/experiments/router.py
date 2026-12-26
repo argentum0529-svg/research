@@ -39,11 +39,11 @@ class AnswerRequest(BaseModel):
     content: str = Field(min_length=1)
 
 
-def _db(request: Request):
+def _db(request: Request) -> Any:
     return request.app.state.db
 
 
-def _settings(request: Request):
+def _settings(request: Request) -> Any:
     return request.app.state.settings
 
 
@@ -80,8 +80,10 @@ def _merge_run(settings: Any, experiment: dict[str, Any]) -> dict[str, Any]:
     except AgentsError as exc:
         empty["error"] = str(exc)
         return empty
-    output = outer.get("output") if isinstance(outer.get("output"), dict) else {}
-    trace_ids = output.get("trace_ids") if isinstance(output.get("trace_ids"), list) else []
+    raw_output = outer.get("output")
+    output: dict[str, Any] = raw_output if isinstance(raw_output, dict) else {}
+    raw_trace_ids = output.get("trace_ids")
+    trace_ids: list[Any] = list(raw_trace_ids) if isinstance(raw_trace_ids, list) else []
     if not trace_ids and output.get("run_id"):
         trace_ids = [output.get("run_id")]
     tools: list[Any] = []

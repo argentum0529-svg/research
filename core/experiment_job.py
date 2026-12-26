@@ -38,7 +38,8 @@ def run_skill_job(
             raise AgentsError(str(snapshot.get("error") or "skill run failed"))
         output = skill_output(snapshot)
         phase = str(output.get("phase") or "")
-        questions = output.get("questions") if isinstance(output.get("questions"), list) else []
+        raw_questions = output.get("questions")
+        questions: list[object] = list(raw_questions) if isinstance(raw_questions, list) else []
         understanding = str(output.get("understanding") or "")
         if phase == "asking" or questions:
             text = _questions_text(questions)

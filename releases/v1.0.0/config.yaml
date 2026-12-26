@@ -1,0 +1,16 @@
+language: python
+external_dependency: null
+need_access_token: false
+env:
+  fixed: null
+  optional:
+    - RESEARCH_HOST
+    - RESEARCH_PORT
+    - RESEARCH_DB
+    - EXPERIMENTS_DIR
+    - CONSOLE_URL
+    - CONSOLE_USERNAME
+    - CONSOLE_PASSWORD
+    - AGENTS_URL
+    - EXECUTOR_SKILL_DIR
+  required: []

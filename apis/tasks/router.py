@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -38,12 +40,12 @@ class TaskDetailOut(TaskOut):
     messages: list[MessageOut]
 
 
-def _db(request: Request):
+def _db(request: Request) -> Any:
     return request.app.state.db
 
 
 @router.post("/tasks", response_model=TaskDetailOut)
-def post_task(request: Request, body: CreateTaskRequest | None = None) -> dict:
+def post_task(request: Request, body: CreateTaskRequest | None = None) -> dict[str, Any]:
     title = DEFAULT_TITLE
     if body is not None and body.title is not None and body.title.strip() != "":
         title = body.title.strip()
@@ -53,12 +55,12 @@ def post_task(request: Request, body: CreateTaskRequest | None = None) -> dict:
 
 
 @router.get("/tasks", response_model=list[TaskOut])
-def get_tasks(request: Request) -> list[dict]:
+def get_tasks(request: Request) -> list[dict[str, Any]]:
     return list_tasks(_db(request))
 
 
 @router.get("/tasks/{task_id}", response_model=TaskDetailOut)
-def get_one_task(request: Request, task_id: str) -> dict:
+def get_one_task(request: Request, task_id: str) -> dict[str, Any]:
     task = get_task(_db(request), task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
@@ -66,7 +68,7 @@ def get_one_task(request: Request, task_id: str) -> dict:
 
 
 @router.post("/tasks/{task_id}/messages", response_model=MessageOut)
-def post_message(request: Request, task_id: str, body: MessageRequest) -> dict:
+def post_message(request: Request, task_id: str, body: MessageRequest) -> dict[str, Any]:
     content = body.content.strip()
     if content == "":
         raise HTTPException(status_code=422, detail="content is empty")
