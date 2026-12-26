@@ -54,8 +54,12 @@ def _experiment_or_404(request: Request, experiment_id: str) -> dict[str, Any]:
     return experiment
 
 
-def _folder(experiment: dict[str, Any]) -> Path:
-    return Path(experiment["folder"])
+def _folder(experiment: dict[str, Any], settings: Any | None = None) -> Path:
+    folder = Path(experiment["folder"])
+    if folder.is_absolute():
+        return folder.resolve()
+    root = settings.root if settings is not None else Path.cwd()
+    return (root / folder).resolve()
 
 
 def _merge_run(settings: Any, experiment: dict[str, Any]) -> dict[str, Any]:
@@ -132,7 +136,9 @@ def post_experiment(request: Request, body: CreateExperimentRequest) -> dict[str
     task = get_task(db, body.task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
-    folder = settings.experiments_dir / experiment_folder_name(task["id"], settings.experiments_dir)
+    if task.get("kind") == "general":
+        raise HTTPException(status_code=409, detail="general chat cannot start an experiment")
+    folder = (settings.experiments_dir / experiment_folder_name(task["id"], settings.experiments_dir)).resolve()
     experiment = create_experiment(db, task["id"], str(folder), status="packing")
     try:
         catalog = fetch_catalog(settings)
@@ -182,7 +188,7 @@ def post_answer(request: Request, experiment_id: str, body: AnswerRequest) -> di
         raise HTTPException(status_code=404, detail="Task not found")
     task = get_task(db, experiment["task_id"])
     if task is not None:
-        write_chat_md(_folder(experiment), task["messages"])
+        write_chat_md(_folder(experiment, settings), task["messages"])
     update_experiment(db, experiment_id, status="running", clear_error=True)
     start_experiment_job(settings, experiment_id)
     current = get_experiment(db, experiment_id)
@@ -196,7 +202,7 @@ def get_tree(
     path: str = Query(default=""),
 ) -> dict[str, Any]:
     experiment = _experiment_or_404(request, experiment_id)
-    folder = _folder(experiment)
+    folder = _folder(experiment, _settings(request))
     if not folder.is_dir():
         raise HTTPException(status_code=404, detail="Experiment folder not found")
     try:
@@ -209,7 +215,7 @@ def get_tree(
 @router.get("/experiments/{experiment_id}/file")
 def get_file(request: Request, experiment_id: str, path: str = Query(min_length=1)) -> dict[str, Any]:
     experiment = _experiment_or_404(request, experiment_id)
-    folder = _folder(experiment)
+    folder = _folder(experiment, _settings(request))
     try:
         return read_experiment_file(folder, path)
     except ExperimentPathError as exc:

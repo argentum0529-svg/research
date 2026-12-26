@@ -20,6 +20,7 @@ def test_create_list_get_task() -> None:
         assert created.status_code == 200
         task = created.json()
         assert task["title"] == "New chat"
+        assert task["kind"] == "experiment"
         assert task["messages"] == []
 
         listed = client.get("/tasks")
@@ -79,3 +80,36 @@ def test_delete_task_removes_chat_and_messages() -> None:
         assert task_id not in ids
         missing = client.delete("/tasks/00000000-0000-0000-0000-000000000000")
         assert missing.status_code == 404
+
+
+def test_create_general_chat_and_switch_kind_before_messages() -> None:
+    with TestClient(main.app) as client:
+        created = client.post("/tasks", json={"kind": "general"})
+        assert created.status_code == 200
+        task = created.json()
+        assert task["kind"] == "general"
+        switched = client.patch(f"/tasks/{task['id']}", json={"kind": "experiment"})
+        assert switched.status_code == 200
+        assert switched.json()["kind"] == "experiment"
+        client.post(f"/tasks/{task['id']}/messages", json={"content": "lock the kind"})
+        locked = client.patch(f"/tasks/{task['id']}", json={"kind": "general"})
+        assert locked.status_code == 409
+
+
+def test_general_chat_calls_agent_and_stores_reply() -> None:
+    from unittest.mock import patch
+
+    with patch("apis.tasks.router.run_chat", return_value="HAL opened higher.") as mocked:
+        with TestClient(main.app) as client:
+            task_id = client.post("/tasks", json={"kind": "general"}).json()["id"]
+            posted = client.post(
+                f"/tasks/{task_id}/messages",
+                json={"content": "What did HAL do after the open?"},
+            )
+            assert posted.status_code == 200
+            detail = client.get(f"/tasks/{task_id}").json()
+            assert [row["role"] for row in detail["messages"]] == ["user", "assistant"]
+            assert detail["messages"][1]["content"] == "HAL opened higher."
+            mocked.assert_called_once()
+            refused = client.post("/experiments", json={"task_id": task_id})
+            assert refused.status_code == 409

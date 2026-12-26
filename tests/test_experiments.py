@@ -121,6 +121,7 @@ def test_pack_layout_clone_once_and_sealed_omitted(tmp_path: Path) -> None:
             assert created.status_code == 200
             experiment = created.json()
             folder = Path(experiment["folder"])
+            assert folder.is_absolute()
             assert (folder / "skill.md").is_file()
             assert (folder / "chat.md").is_file()
             assert (folder / "resources" / "feeds.json").is_file()
@@ -220,3 +221,12 @@ def test_asking_stores_questions_and_answer_starts_second_run(tmp_path: Path) ->
             chat = (folder / "chat.md").read_text(encoding="utf-8")
             assert "A:" in chat
             assert "2024-01-01" in chat
+
+
+def test_relative_experiments_dir_is_stored_absolute(tmp_path: Path, monkeypatch: Any) -> None:
+    from core.config import load_settings
+
+    monkeypatch.setenv("EXPERIMENTS_DIR", "runs")
+    settings = load_settings(tmp_path)
+    assert settings.experiments_dir.is_absolute()
+    assert settings.experiments_dir == (tmp_path / "runs").resolve()

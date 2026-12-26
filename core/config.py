@@ -11,6 +11,13 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _resolve_path(root: Path, raw: str, default: Path) -> Path:
+    path = Path(raw) if raw else default
+    if not path.is_absolute():
+        path = root / path
+    return path.resolve()
+
+
 @dataclass(frozen=True)
 class Settings:
     root: Path
@@ -36,17 +43,17 @@ def load_settings(root: Path = ROOT) -> Settings:
         root=root,
         host=os.environ.get("RESEARCH_HOST", "127.0.0.1"),
         port=int(os.environ.get("RESEARCH_PORT", "8791")),
-        db_path=Path(db) if db else root / "data" / "research.sqlite",
+        db_path=_resolve_path(root, db, root / "data" / "research.sqlite"),
         log_dir=root / "logs",
-        experiments_dir=Path(experiments) if experiments else root / "runs",
+        experiments_dir=_resolve_path(root, experiments, root / "runs"),
         console_url=os.environ.get("CONSOLE_URL", "http://127.0.0.1:8000").rstrip("/"),
         console_username=os.environ.get("CONSOLE_USERNAME", "public") or "public",
         console_password=os.environ.get("CONSOLE_PASSWORD", "public") or "public",
         agents_url=os.environ.get("AGENTS_URL", "http://127.0.0.1:8790").rstrip("/"),
-        executor_skill_dir=(
-            Path(skill_dir)
-            if skill_dir
-            else root.parent / "executor" / ".cursor" / "skills" / "executor-builds"
+        executor_skill_dir=_resolve_path(
+            root,
+            skill_dir,
+            root.parent / "executor" / ".cursor" / "skills" / "executor-builds",
         ),
-        skill_path=root / "skills" / "experiment-author" / "skill.md",
+        skill_path=(root / "skills" / "experiment-author" / "skill.md").resolve(),
     )

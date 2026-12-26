@@ -9,12 +9,15 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_TITLE = "New chat"
+DEFAULT_KIND = "experiment"
+CHAT_KINDS = {"experiment", "general"}
 TITLE_CHARS = 60
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'experiment',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -55,6 +58,9 @@ def connect(path: Path) -> sqlite3.Connection:
 
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(_SCHEMA)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(tasks)").fetchall()}
+    if "kind" not in columns:
+        conn.execute("ALTER TABLE tasks ADD COLUMN kind TEXT NOT NULL DEFAULT 'experiment'")
     conn.commit()
 
 
@@ -62,13 +68,24 @@ def _row(row: sqlite3.Row) -> dict[str, Any]:
     return {key: row[key] for key in row.keys()}
 
 
-def create_task(conn: sqlite3.Connection, title: str = DEFAULT_TITLE) -> dict[str, Any]:
+def _clean_kind(kind: str | None) -> str:
+    value = (kind or DEFAULT_KIND).strip().lower()
+    if value not in CHAT_KINDS:
+        raise ValueError("kind must be experiment or general")
+    return value
+
+
+def create_task(
+    conn: sqlite3.Connection,
+    title: str = DEFAULT_TITLE,
+    kind: str = DEFAULT_KIND,
+) -> dict[str, Any]:
     now = utc_now()
     task_id = str(uuid.uuid4())
     clean = title.strip() or DEFAULT_TITLE
     conn.execute(
-        "INSERT INTO tasks (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)",
-        (task_id, clean, now, now),
+        "INSERT INTO tasks (id, title, kind, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+        (task_id, clean, _clean_kind(kind), now, now),
     )
     conn.commit()
     task = get_task(conn, task_id)
@@ -78,14 +95,14 @@ def create_task(conn: sqlite3.Connection, title: str = DEFAULT_TITLE) -> dict[st
 
 def list_tasks(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = conn.execute(
-        "SELECT id, title, created_at, updated_at FROM tasks ORDER BY updated_at DESC, created_at DESC"
+        "SELECT id, title, kind, created_at, updated_at FROM tasks ORDER BY updated_at DESC, created_at DESC"
     ).fetchall()
     return [_row(row) for row in rows]
 
 
 def get_task(conn: sqlite3.Connection, task_id: str) -> dict[str, Any] | None:
     row = conn.execute(
-        "SELECT id, title, created_at, updated_at FROM tasks WHERE id = ?",
+        "SELECT id, title, kind, created_at, updated_at FROM tasks WHERE id = ?",
         (task_id,),
     ).fetchone()
     if row is None:
@@ -244,6 +261,27 @@ def update_experiment(
     )
     conn.commit()
     return get_experiment(conn, experiment_id)
+
+
+def set_task_kind(conn: sqlite3.Connection, task_id: str, kind: str) -> dict[str, Any] | None:
+    task = get_task(conn, task_id)
+    if task is None:
+        return None
+    if task["messages"]:
+        raise ValueError("chat kind is locked after the first message")
+    experiment = conn.execute(
+        "SELECT id FROM experiments WHERE task_id = ? LIMIT 1",
+        (task_id,),
+    ).fetchone()
+    if experiment is not None:
+        raise ValueError("chat kind is locked after an experiment starts")
+    now = utc_now()
+    conn.execute(
+        "UPDATE tasks SET kind = ?, updated_at = ? WHERE id = ?",
+        (_clean_kind(kind), now, task_id),
+    )
+    conn.commit()
+    return get_task(conn, task_id)
 
 
 def delete_task(conn: sqlite3.Connection, task_id: str) -> bool:
