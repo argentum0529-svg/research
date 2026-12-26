@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 
+from core.config import Settings
 from core.db import get_experiment, update_experiment
 from core.executor import ExecutorError, unpack_callback_zip
 from core.logging import get_logger
@@ -21,11 +22,14 @@ def _db(request: Request) -> Any:
     return request.app.state.db
 
 
-def _settings(request: Request) -> Any:
-    return request.app.state.settings
+def _settings(request: Request) -> Settings:
+    settings = request.app.state.settings
+    if not isinstance(settings, Settings):
+        raise HTTPException(status_code=500, detail="settings missing")
+    return settings
 
 
-def _folder(experiment: dict[str, Any], settings: Any) -> Path:
+def _folder(experiment: dict[str, Any], settings: Settings) -> Path:
     folder = Path(experiment["folder"])
     if folder.is_absolute():
         return folder.resolve()
