@@ -29,6 +29,10 @@ def run_skill_job(
     if experiment is None:
         return
     folder = Path(experiment["folder"])
+    if not folder.is_absolute():
+        folder = (settings.root / folder).resolve()
+    else:
+        folder = folder.resolve()
     try:
         update_experiment(conn, experiment_id, status="running", clear_error=True)
         run_id = start_skill_run(settings, str(folder))

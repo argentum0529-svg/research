@@ -1,6 +1,6 @@
 # Argentum Research
 
-Local FastAPI host for research chats and experiment authoring. A task is one conversation thread. Ordinary `POST /tasks/{task_id}/messages` stores the prompt. Experiment questions are stored as assistant messages on that same chat.
+Local FastAPI host for research chats and experiment authoring. A task is one conversation thread. New chats default to `kind: experiment`. `kind: general` calls the agents host for a normal question-answer reply. Experiment questions are stored as assistant messages on that same chat.
 
 ## Prerequisites
 
@@ -28,12 +28,18 @@ curl -s http://127.0.0.1:8791/health
 
 curl -s -X POST http://127.0.0.1:8791/tasks \
   -H 'Content-Type: application/json' \
-  -d '{}'
+  -d '{"kind":"experiment"}'
 
 curl -s -X POST http://127.0.0.1:8791/tasks/<task_id>/messages \
   -H 'Content-Type: application/json' \
   -d '{"content":"Look at HAL momentum after the open"}'
+
+curl -s -X PATCH http://127.0.0.1:8791/tasks/<task_id> \
+  -H 'Content-Type: application/json' \
+  -d '{"kind":"general"}'
 ```
+
+`kind` defaults to `experiment`. Switch kind only before the first message. A general chat `POST /tasks/{task_id}/messages` stores the prompt, calls agents `POST /run`, and stores the assistant reply.
 
 ## Experiments
 
@@ -87,7 +93,7 @@ The install lands at `<basepath>/research/`. On `mac`, systemd is skipped. After
 
 ```bash
 .venv/bin/pytest
-python releases/v1.0.0/tests/start_test.py
+python releases/v1.0.1/tests/start_test.py
 ```
 
 ## Environment

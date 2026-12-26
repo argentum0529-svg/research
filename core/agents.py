@@ -1,7 +1,8 @@
-"""Call the agents host for skill runs and traces."""
+"""Call the agents host for skill runs, general chat, and traces."""
 
 from __future__ import annotations
 
+import json
 import time
 from typing import Any
 
@@ -61,3 +62,51 @@ def skill_output(snapshot: dict[str, Any]) -> dict[str, Any]:
     if isinstance(output, dict):
         return output
     return {}
+
+
+def output_text(output: Any) -> str:
+    if isinstance(output, str):
+        text = output.strip()
+        return text if text else "(empty reply)"
+    if isinstance(output, dict):
+        for key in ("output", "text", "answer", "content", "message"):
+            value = output.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+        return json.dumps(output, indent=2)
+    if output is None:
+        return "(empty reply)"
+    return str(output)
+
+
+def chat_prompt(messages: list[dict[str, Any]]) -> str:
+    lines = [
+        "You are a research assistant. Answer the latest user question.",
+        "Use the conversation so far. Be direct and concrete.",
+        "",
+    ]
+    for message in messages:
+        role = str(message.get("role") or "user")
+        content = str(message.get("content") or "").strip()
+        if not content:
+            continue
+        label = "Assistant" if role == "assistant" else "User"
+        lines.append(f"{label}: {content}")
+    return "\n".join(lines)
+
+
+def run_chat(settings: Settings, prompt: str) -> str:
+    try:
+        response = httpx.post(
+            f"{settings.agents_url}/run",
+            json={"prompt": prompt},
+            timeout=180.0,
+        )
+    except httpx.HTTPError as exc:
+        raise AgentsError(f"agents request failed: {exc}") from exc
+    if response.status_code != 200:
+        raise AgentsError(f"agents chat failed: {response.status_code} {response.text}")
+    payload = response.json()
+    if not isinstance(payload, dict):
+        raise AgentsError("agents chat response must be an object")
+    return output_text(payload.get("output"))
